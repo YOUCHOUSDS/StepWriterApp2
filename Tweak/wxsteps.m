@@ -385,7 +385,7 @@ static void wxsteps_ctor(void) {
         WXP_alertOnce(@"boot", @"wxsteps v3 已加载",
                       [NSString stringWithFormat:
                        @"目标步数 %ld\n\n现在打开「微信运动」页面并下拉刷新。\n若出现「已接管步数统计」，说明改写成功。",
-                       (long)wx_currentSteps()];
+                       (long)wx_currentSteps()]);
     });
 
     for (int i = 0; i < 20; i++) {
