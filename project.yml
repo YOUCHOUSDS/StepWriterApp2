@@ -11,19 +11,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    # 由 xcodegen 生成 Info.plist，健康权限文案必须在这里，否则申请授权会直接崩
     info:
-      properties:
-        CFBundleDisplayName: 步数写入
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "1"
-        CFBundleDevelopmentRegion: zh_CN
-        LSRequiresIPhoneOS: true
-        UILaunchScreen: {}
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-        NSHealthShareUsageDescription: 用于读取步数数据，判断当天已写入的量。
-        NSHealthUpdateUsageDescription: 用于把你的步数写入健康 App，微信运动会读取该数据。
+      path: Info.plist
     entitlements:
       path: StepWriter.entitlements
     settings:
@@ -34,8 +23,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
         ENABLE_BITCODE: NO
         ONLY_ACTIVE_ARCH: NO
+        SUPPORTS_MACCATALYST: NO
