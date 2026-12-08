@@ -2,7 +2,10 @@ name: build-ipa
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
+    paths-ignore:
+      - 'probe*'
+      - '*.md'
   workflow_dispatch:
 
 jobs:
@@ -14,45 +17,46 @@ jobs:
       - name: 取出代码
         uses: actions/checkout@v4
 
-      - name: 安装 xcodegen
-        run: brew install xcodegen
+      - name: 安装 xcodegen 与 ldid
+        run: |
+          brew install xcodegen || brew upgrade xcodegen
+          brew install ldid || true
+          xcodegen --version || true
+          command -v ldid && ldid -v || echo "ldid 不可用，将退回 codesign"
 
       - name: 生成 Xcode 工程
-        run: xcodegen generate
+        run: |
+          set -e
+          cat Info.plist | head -5
+          xcodegen generate
+          ls -d StepWriter.xcodeproj
+          xcodebuild -project StepWriter.xcodeproj -list
 
       - name: 编译（不签名）
         run: |
           set -o pipefail
-          xcodebuild \
-            -project StepWriter.xcodeproj \
-            -scheme StepWriter \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build | tail -40
+          xcodebuild             -project StepWriter.xcodeproj             -target StepWriter             -configuration Release             -sdk iphoneos             SYMROOT="$PWD/build"             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             build 2>&1 | tail -60
 
-      - name: 打包成 ipa 并写入 healthkit 权限
+      - name: 打包 IPA 并写入 HealthKit 权限
         run: |
           set -e
-          APP="build/Build/Products/Release-iphoneos/StepWriter.app"
-          test -d "$APP"
-          mkdir -p out/Payload
+          APP="build/Release-iphoneos/StepWriter.app"
+          test -d "$APP" || { echo "找不到 $APP"; find build -name '*.app' -maxdepth 5; exit 1; }
+          rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          # 优先用 ldid（TrollStore 同款），失败退回 codesign 广告签名
-          if brew install ldid 2>/dev/null && command -v ldid >/dev/null; then
-            echo "== ldid 签名 =="
-            ldid -SStepWriter.entitlements out/Payload/StepWriter.app/StepWriter
+          BIN="out/Payload/StepWriter.app/StepWriter"
+          if command -v ldid >/dev/null 2>&1; then
+            echo "== ldid 注入 entitlements =="
+            ldid -SStepWriter.entitlements "$BIN"
+            ldid -e "$BIN" | head -20
           else
-            echo "== codesign 广告签名 =="
-            codesign --force --sign - --entitlements StepWriter.entitlements \
-              out/Payload/StepWriter.app
+            echo "== codesign ad-hoc =="
+            codesign --force --deep --sign - --entitlements StepWriter.entitlements out/Payload/StepWriter.app
           fi
           cd out
           zip -qry StepWriter.ipa Payload
           ls -lh StepWriter.ipa
+          shasum -a 256 StepWriter.ipa
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
