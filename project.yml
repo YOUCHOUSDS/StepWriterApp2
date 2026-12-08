@@ -13,7 +13,6 @@ targets:
       - path: Sources
     # 由 xcodegen 生成 Info.plist，健康权限文案必须在这里，否则申请授权会直接崩
     info:
-      path: StepWriter/Info.plist
       properties:
         CFBundleDisplayName: 步数写入
         CFBundleShortVersionString: "1.0"
