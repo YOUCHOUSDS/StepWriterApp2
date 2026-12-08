@@ -12,7 +12,8 @@ workflows:
           brew install xcodegen || brew upgrade xcodegen
           brew install ldid || true
           xcodegen --version
-          command -v ldid && ldid -v || { echo "ldid 不可用"; exit 1; }
+          command -v ldid || { echo "ldid 不可用"; exit 1; }
+          echo "ldid 路径: $(command -v ldid)"
 
       - name: 写出 HealthKit 权限文件
         script: |
