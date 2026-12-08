@@ -1,0 +1,46 @@
+workflows:
+  stepwriter-ipa:
+    name: 步数写入 IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: 安装 xcodegen 与 ldid
+        script: |
+          brew install xcodegen ldid
+
+      - name: 生成 Xcode 工程
+        script: |
+          xcodegen generate
+
+      - name: 编译（不签名）
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project StepWriter.xcodeproj \
+            -scheme StepWriter \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -60
+
+      - name: 打包 IPA 并写入 HealthKit 权限
+        script: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/StepWriter.app"
+          test -d "$APP"
+          rm -rf out
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          ldid -SStepWriter.entitlements out/Payload/StepWriter.app/StepWriter
+          cd out
+          zip -qry StepWriter.ipa Payload
+          ls -lh StepWriter.ipa
+          shasum -a 256 StepWriter.ipa
+
+    artifacts:
+      - out/*.ipa
