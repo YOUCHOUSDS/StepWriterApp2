@@ -34,9 +34,16 @@ final class HealthWriter: ObservableObject {
     }
 
     /// 先删掉本 App 今天写入的样本，再写一条，避免同一天重复累加。
+    /// 样本时间跨度取「今天 00:00 → 现在」，不能是零长度：零长度样本在按时间段聚合的统计里
+    /// 可能被丢弃，微信运动读到的就是空/旧值。跨度覆盖全天还能让高优先级源覆盖 iPhone 自记的步数。
     func write(steps: Int, date: Date = Date(), replaceToday: Bool = true) {
         let qty = HKQuantity(unit: .count(), doubleValue: Double(steps))
-        let sample = HKQuantitySample(type: stepType, quantity: qty, start: date, end: date)
+        let cal = Calendar.current
+        let dayStart = cal.startOfDay(for: date)
+        // end 至少要比起始晚 1 秒，且不能晚于未来
+        let rawEnd = max(date, dayStart.addingTimeInterval(60))
+        let dayEnd = min(rawEnd, dayStart.addingTimeInterval(86399))
+        let sample = HKQuantitySample(type: stepType, quantity: qty, start: dayStart, end: dayEnd)
 
         busy = true
         status = "写入中…"
@@ -59,10 +66,9 @@ final class HealthWriter: ObservableObject {
 
         guard replaceToday else { save(); return }
 
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: date)
-        let end = cal.date(byAdding: .day, value: 1, to: start)!
-        let pred = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        // 删除今天本 App 写入的旧样本（strictStartDate：startTime 落在 [00:00, 次日00:00) 内）
+        let dayEndBound = cal.date(byAdding: .day, value: 1, to: dayStart)!
+        let pred = HKQuery.predicateForSamples(withStart: dayStart, end: dayEndBound, options: .strictStartDate)
 
         // HKHealthStore.deleteObjects 的 completion 是 (Bool, Int, Error?)，必须写满三个参数
         store.deleteObjects(of: stepType, predicate: pred) { _, _, _ in
