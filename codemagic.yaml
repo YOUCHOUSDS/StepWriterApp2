@@ -8,11 +8,44 @@ workflows:
     scripts:
       - name: 安装 xcodegen 与 ldid
         script: |
-          brew install xcodegen ldid
+          set -e
+          brew install xcodegen || brew upgrade xcodegen
+          brew install ldid || true
+          xcodegen --version
+          command -v ldid && ldid -v || { echo "ldid 不可用"; exit 1; }
+
+      - name: 写出 HealthKit 权限文件
+        script: |
+          set -e
+          # 不依赖仓库里的文件：XcodeGen 可能覆盖它，这里每次构建重新落盘
+          cat > StepWriter.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.developer.healthkit</key>
+            <true/>
+            <key>com.apple.developer.healthkit.access</key>
+            <array/>
+            <key>application-identifier</key>
+            <string>com.local.stepwriter</string>
+            <key>com.apple.developer.team-identifier</key>
+            <string>com.local.stepwriter</string>
+            <key>get-task-allow</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          test -s StepWriter.entitlements
+          grep -q "com.apple.developer.healthkit" StepWriter.entitlements
+          echo "权限文件 OK"
 
       - name: 生成 Xcode 工程
         script: |
+          set -e
           xcodegen generate
+          ls -d StepWriter.xcodeproj
+          xcodebuild -project StepWriter.xcodeproj -list
 
       - name: 编译（不签名）
         script: |
@@ -26,9 +59,21 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | tail -60
+            build 2>&1 | tail -60
 
-      - name: 打包 IPA 并写入 HealthKit 权限
+      - name: 校验 Info.plist 健康权限文案
+        script: |
+          set -e
+          PLIST="build/Build/Products/Release-iphoneos/StepWriter.app/Info.plist"
+          test -f "$PLIST"
+          echo "== Info.plist 大小: $(wc -c < "$PLIST") =="
+          /usr/libexec/PlistBuddy -c "Print :NSHealthUpdateUsageDescription" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$PLIST"
+          echo "Info.plist 校验通过"
+
+      - name: 打包 IPA 并注入 HealthKit 权限
         script: |
           set -e
           APP="build/Build/Products/Release-iphoneos/StepWriter.app"
@@ -36,7 +81,15 @@ workflows:
           rm -rf out
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          ldid -SStepWriter.entitlements out/Payload/StepWriter.app/StepWriter
+          BIN="out/Payload/StepWriter.app/StepWriter"
+          test -f "$BIN"
+          echo "== 注入 entitlements =="
+          ldid -SStepWriter.entitlements "$BIN"
+          echo "== 回读已注入的权限 =="
+          ldid -e "$BIN"
+          ldid -e "$BIN" | grep -q "com.apple.developer.healthkit" || { echo "致命：HealthKit 权限注入失败"; exit 1; }
+          echo "== 二进制架构 =="
+          file "$BIN" || true
           cd out
           zip -qry StepWriter.ipa Payload
           ls -lh StepWriter.ipa
