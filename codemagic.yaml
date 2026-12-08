@@ -116,13 +116,16 @@ workflows:
             -miphoneos-version-min=15.0 \
             -isysroot "$SDK" \
             -dynamiclib -fno-objc-arc -fblocks -O2 \
-            -framework Foundation -framework CoreMotion \
+            -framework Foundation -framework UIKit \
+            -framework CoreMotion -framework HealthKit \
             -install_name @executable_path/Frameworks/wxsteps.dylib \
             -o wxsteps.dylib Tweak/wxsteps.m 2>&1 | tail -40
           ls -lh wxsteps.dylib
           file wxsteps.dylib
-          echo "== 依赖检查（应只见 Foundation/CoreMotion/libobjc/libSystem）=="
+          echo "== 架构与依赖 =="
           xcrun vtool -show-build wxsteps.dylib
+          echo "== 导出符号检查 =="
+          nm -gU wxsteps.dylib | head -5 || true
           shasum -a 256 wxsteps.dylib
 
     artifacts:
