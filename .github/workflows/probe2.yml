@@ -1,0 +1,9 @@
+name: probe2
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - name: say hi
+        run: echo hello && uname -a
