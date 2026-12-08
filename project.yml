@@ -11,10 +11,31 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    # XcodeGen 的 info.path 是「生成输出路径」：它按 properties 重新写出该文件。
+    # 因此必须在此给全量内容，否则健康权限文案会被抹掉，App 一申请授权就崩。
     info:
       path: Info.plist
-    entitlements:
-      path: StepWriter.entitlements
+      properties:
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleDisplayName: 步数写入
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        MinimumOSVersion: "15.0"
+        NSHealthShareUsageDescription: 用于读取步数数据，判断当天已写入的量。
+        NSHealthUpdateUsageDescription: 用于把你的步数写入健康 App，微信运动会读取该数据。
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities:
+          - arm64
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    # 故意不写 entitlements 块：一旦写 path，XcodeGen 会把 StepWriter.entitlements
+    # 覆盖成空文件，后续 ldid 注入的就是空权限。HealthKit 权限由 ldid 手工注入。
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.stepwriter
