@@ -1,9 +1,0 @@
-name: probe3
-on:
-  workflow_dispatch:
-jobs:
-  t:
-    runs-on: macos-14
-    steps:
-      - name: hello mac
-        run: sw_vers && uname -a
