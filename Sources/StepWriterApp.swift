@@ -64,8 +64,8 @@ final class HealthWriter: ObservableObject {
         let end = cal.date(byAdding: .day, value: 1, to: start)!
         let pred = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
 
-        store.deleteObjects(of: stepType, predicate: pred) { [weak self] _, _ in
-            _ = self
+        // HKHealthStore.deleteObjects 的 completion 是 (Bool, Int, Error?)，必须写满三个参数
+        store.deleteObjects(of: stepType, predicate: pred) { _, _, _ in
             save()
         }
     }
