@@ -98,3 +98,32 @@ workflows:
 
     artifacts:
       - out/*.ipa
+
+  wxsteps-dylib:
+    name: 微信步数 dylib
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.5
+    scripts:
+      - name: 编译注入用 dylib
+        script: |
+          set -e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=15.0 \
+            -isysroot "$SDK" \
+            -dynamiclib -fno-objc-arc -fblocks -O2 \
+            -framework Foundation -framework CoreMotion \
+            -install_name @executable_path/Frameworks/wxsteps.dylib \
+            -o wxsteps.dylib Tweak/wxsteps.m 2>&1 | tail -40
+          ls -lh wxsteps.dylib
+          file wxsteps.dylib
+          echo "== 依赖检查（应只见 Foundation/CoreMotion/libobjc/libSystem）=="
+          xcrun vtool -show-build wxsteps.dylib
+          shasum -a 256 wxsteps.dylib
+
+    artifacts:
+      - wxsteps.dylib
